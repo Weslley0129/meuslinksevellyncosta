@@ -61,7 +61,7 @@ h1 .stroke{display:block;color:var(--pink)}
 .hero-hand{font-size:clamp(1.35rem,6.4vw,1.85rem);white-space:nowrap;color:var(--pink2);transform:rotate(-2deg);display:inline-block;margin-top:8px;
   text-shadow:0 2px 10px rgba(22,10,18,.85)}
 .hero-bottom{display:flex;flex-direction:column;gap:12px}
-.sound-btn{position:absolute;z-index:3;right:16px;bottom:calc(92px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:52px;height:52px;flex:none;border-radius:50%;border:2px solid rgba(255,255,255,.85);
+.sound-btn{position:fixed;z-index:50;right:16px;bottom:calc(92px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:52px;height:52px;flex:none;border-radius:50%;border:2px solid rgba(255,255,255,.85);
   background:rgba(22,10,18,.55);color:#fff;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(6px)}
 .sound-btn svg{width:25px;height:25px}
 .sound-btn .icon-on{display:none}
@@ -281,10 +281,6 @@ footer a:hover{text-decoration:underline}
         </div>
       </div>
     </div>
-    <button class="sound-btn" id="soundBtn" type="button" aria-pressed="false" aria-label="Ligar o som do vídeo">
-      <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/></svg>
-      <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.4 9.4 0 0 1 0 13"/></svg>
-    </button>
   </div>
 </header>
 
@@ -442,6 +438,12 @@ footer a:hover{text-decoration:underline}
   </div>
 </footer>
 
+<audio id="musica" src="/musica.mp3" loop preload="auto"></audio>
+    <button class="sound-btn" id="soundBtn" type="button" aria-pressed="false" aria-label="Tocar a música">
+      <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/></svg>
+      <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.4 9.4 0 0 1 0 13"/></svg>
+    </button>
+
 <script>
 var REELS = [
   { id:"DdhSyDyJNyB", rank:"Nº 1 · o viral", title:"Humor de mãe e família", plays:"87.690 plays", extra:"3.665 curtidas · 124 comentários", featured:true },
@@ -546,7 +548,7 @@ copyBtn.addEventListener("click", function(){
   } else { done(); }
 });
 
-/* Vídeo do hero: autoplay mudo em loop; som só quando a pessoa toca no botão */
+/* Vídeo do hero: autoplay sem som, em loop */
 var heroVideo = document.getElementById("heroVideo");
 var heroPlay = document.getElementById("heroPlay");
 var soundBtn = document.getElementById("soundBtn");
@@ -559,12 +561,6 @@ if (heroVideo) {
   heroVideo.addEventListener("playing", function(){ heroPlay.hidden = true; });
   heroVideo.addEventListener("pause", function(){ heroPlay.hidden = false; });
   heroPlay.addEventListener("click", heroTryPlay);
-  soundBtn.addEventListener("click", function(){
-    heroVideo.muted = !heroVideo.muted;
-    soundBtn.setAttribute("aria-pressed", String(!heroVideo.muted));
-    soundBtn.setAttribute("aria-label", heroVideo.muted ? "Ligar o som do vídeo" : "Desligar o som do vídeo");
-    if (!heroVideo.muted && heroVideo.paused) heroTryPlay();
-  });
   if (reduced) {
     heroVideo.pause();
     heroPlay.hidden = false;
@@ -577,6 +573,47 @@ if (heroVideo) {
     vio.observe(heroVideo);
   }
 }
+
+/* Música: tenta tocar ao abrir; se o navegador bloquear, começa no primeiro toque */
+(function(){
+  var musica = document.getElementById("musica");
+  var gestos = ["click","touchend","keydown"];
+  var voltar = false;
+  musica.volume = .8;
+  function ui(){
+    var on = !musica.paused;
+    soundBtn.setAttribute("aria-pressed", String(on));
+    soundBtn.setAttribute("aria-label", on ? "Pausar a música" : "Tocar a música");
+  }
+  function soltar(){ gestos.forEach(function(g){ document.removeEventListener(g, primeiro, true); }); }
+  function tocar(){
+    var pr = musica.play();
+    if (pr && pr.then) pr.then(soltar).catch(function(){});
+  }
+  function primeiro(e){
+    if (e.target.closest && e.target.closest("#soundBtn,.poster,a[target]")) return;
+    tocar();
+  }
+  musica.addEventListener("play", ui);
+  musica.addEventListener("pause", ui);
+  gestos.forEach(function(g){ document.addEventListener(g, primeiro, true); });
+  soundBtn.addEventListener("click", function(){
+    soltar();
+    if (musica.paused) tocar(); else musica.pause();
+  });
+  /* Pausa quando a pessoa dá play num reel ou no TikTok, ou sai da página */
+  document.querySelectorAll(".poster").forEach(function(b){ b.addEventListener("click", function(){ soltar(); musica.pause(); }); });
+  window.addEventListener("blur", function(){
+    setTimeout(function(){
+      if (document.activeElement && document.activeElement.tagName === "IFRAME") { soltar(); musica.pause(); }
+    }, 0);
+  });
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden) { voltar = !musica.paused; musica.pause(); }
+    else if (voltar) { voltar = false; tocar(); }
+  });
+  tocar();
+})();
 </script>
 </body>
 </html>
